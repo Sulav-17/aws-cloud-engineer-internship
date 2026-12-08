@@ -1,0 +1,23 @@
+{
+  "widgets": [
+    {
+      "type": "metric",
+      "properties": {
+        "metrics": [
+          [
+            "AWS/ECS",
+            "CPUUtilization",
+            "ServiceName",
+            "property-api-service",
+            "ClusterName",
+            "training-cluster"
+          ]
+        ],
+        "region": "us-east-1",
+        "period": 60,
+        "stat": "Average",
+        "title": "ECS CPU Utilization"
+      }
+    }
+  ]
+}
