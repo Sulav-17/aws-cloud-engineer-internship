@@ -13,6 +13,12 @@ resource "aws_security_group" "alb" {
     cidr_blocks = [var.allowed_cidr]
   }
 
+  ingress {
+    from_port   = 8081
+    to_port     = 8081
+    protocol    = "tcp"
+    cidr_blocks = [var.allowed_cidr]
+  }
   egress {
     from_port   = 8080
     to_port     = 8080
@@ -71,7 +77,7 @@ resource "aws_lb_listener" "http" {
 
   default_action {
     type             = "forward"
-    target_group_arn = aws_lb_target_group.blue.arn
+    target_group_arn = var.active_color == "blue" ? aws_lb_target_group.blue.arn : aws_lb_target_group.green.arn
   }
 }
 

@@ -34,15 +34,59 @@ jobs:
           aws ecr get-login-password --region us-east-1 |
             docker login --username AWS --password-stdin 611932493728.dkr.ecr.us-east-1.amazonaws.com
 
+      - name: Select deployment environment
+        run: |
+          LB_ARN=$(aws elbv2 describe-load-balancers \
+            --names propertylite-capstone-alb \
+            --query 'LoadBalancers[0].LoadBalancerArn' \
+            --output text)
+
+          TARGET=$(aws elbv2 describe-listeners \
+            --load-balancer-arn "$LB_ARN" \
+            --query 'Listeners[?Port==`80`].DefaultActions[0].TargetGroupArn | [0]' \
+            --output text)
+
+          case "$TARGET" in
+            */propertylite-blue/*)
+              ACTIVE=blue
+              COLOR=green
+              ;;
+            */propertylite-green/*)
+              ACTIVE=green
+              COLOR=blue
+              ;;
+            *)
+              echo "Unable to identify live environment"
+              exit 1
+              ;;
+          esac
+
+          DESIRED=$(aws ecs describe-services \
+            --cluster capstone-cluster \
+            --services "property-api-$ACTIVE" \
+            --query 'services[0].desiredCount' \
+            --output text)
+
+          if [ "$DESIRED" = "0" ]; then
+            COLOR="$ACTIVE"
+          fi
+
+          echo "COLOR=$COLOR" >> "$GITHUB_ENV"
+          echo "Deploying to $COLOR"
+
       - name: Build and push image
         run: |
-          docker build -f week-09/Dockerfile -t "$IMAGE:blue" ./propertylite
-          docker push "$IMAGE:blue"
+          docker build -f week-09/Dockerfile -t "$IMAGE:$COLOR" ./propertylite
+          docker push "$IMAGE:$COLOR"
 
       - name: Deploy to ECS
         run: |
           aws ecs update-service \
             --cluster capstone-cluster \
-            --service property-api-blue \
+            --service "property-api-$COLOR" \
             --force-new-deployment \
             --no-cli-pager
+
+          aws ecs wait services-stable \
+            --cluster capstone-cluster \
+            --services "property-api-$COLOR"

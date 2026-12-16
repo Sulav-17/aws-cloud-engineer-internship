@@ -92,7 +92,7 @@ resource "aws_ecs_service" "blue" {
   name            = "property-api-blue"
   cluster         = aws_ecs_cluster.capstone.id
   task_definition = aws_ecs_task_definition.blue.arn
-  desired_count   = 0
+  desired_count   = 2
   launch_type     = "FARGATE"
 
   health_check_grace_period_seconds = 60
