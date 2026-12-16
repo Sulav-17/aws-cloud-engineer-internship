@@ -3,6 +3,10 @@ name: Deploy PropertyLite to ECS
 on:
   push:
     branches: [main]
+    paths:
+      - 'propertylite/**'
+      - 'week-09/Dockerfile'
+      - '.github/workflows/deploy.yml'
 
 jobs:
   deploy:
@@ -11,6 +15,9 @@ jobs:
     permissions:
       id-token: write
       contents: read
+
+    env:
+      IMAGE: 611932493728.dkr.ecr.us-east-1.amazonaws.com/property-api-capstone
 
     steps:
       - name: Check out code
@@ -29,16 +36,13 @@ jobs:
 
       - name: Build and push image
         run: |
-          docker build -f week-09/Dockerfile -t property-api ./propertylite
-          docker tag property-api:latest 611932493728.dkr.ecr.us-east-1.amazonaws.com/property-api:latest
-          docker push 611932493728.dkr.ecr.us-east-1.amazonaws.com/property-api:latest
+          docker build -f week-09/Dockerfile -t "$IMAGE:blue" ./propertylite
+          docker push "$IMAGE:blue"
 
       - name: Deploy to ECS
         run: |
           aws ecs update-service \
-            --cluster training-cluster \
-            --service property-api-service \
+            --cluster capstone-cluster \
+            --service property-api-blue \
             --force-new-deployment \
             --no-cli-pager
-
-

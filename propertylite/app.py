@@ -1,43 +1,57 @@
-import csv
 import os
+import boto3
 from flask import Flask, jsonify, request
 
 app = Flask(__name__)
-DATA_PATH = os.environ.get("PROPERTY_DATA_PATH", "rets_property_sample.csv")
+
+dynamodb = boto3.resource("dynamodb")
+table = dynamodb.Table(os.environ["PROPERTY_TABLE_NAME"])
 
 
 def load_properties():
-    with open(DATA_PATH, newline="") as f:
-        return list(csv.DictReader(f))
+    response = table.scan()
+    rows = response.get("Items", [])
+
+    while "LastEvaluatedKey" in response:
+        response = table.scan(
+            ExclusiveStartKey=response["LastEvaluatedKey"]
+        )
+        rows.extend(response.get("Items", []))
+
+    return rows
 
 
 @app.route("/health")
 def health():
-    return jsonify(status="ok", version="1.1")
+    return jsonify(status="ok", version="2.0")
 
 
 @app.route("/properties")
 def list_properties():
     city = request.args.get("city")
     rows = load_properties()
+
     if city:
         rows = [
             r for r in rows
             if r.get("L_City", "").lower() == city.lower()
         ]
+
     return jsonify(rows[:50])
 
 
 @app.route("/properties/<listing_id>")
 def get_property(listing_id):
-    rows = load_properties()
-    match = next(
-        (r for r in rows if r.get("L_ListingID") == listing_id),
-        None,
+    response = table.get_item(
+        Key={"L_ListingID": listing_id}
     )
-    if not match:
+
+    item = response.get("Item")
+
+    if not item:
         return jsonify(error="not found"), 404
-    return jsonify(match)
+
+    return jsonify(item)
 
 
 if __name__ == "__main__":
